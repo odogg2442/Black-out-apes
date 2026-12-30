@@ -4,7 +4,7 @@
 <style>body{margin:0;background:#000;color:#eee;font:18px sans-serif;text-align:center}
 #menu{padding:12vh 20px}button{font-size:28px;padding:16px 40px}</style></head>
 <body>
-<div id="menu"><h1>BLACKOUT APES</h1>
+<div id="menu"><h1>BLACKOUT APES</h1><p>NEW VERSION: teleport table + Level 2</p>
 <p>Left stick to walk, right stick to turn. Find 5 fuses, then escape through the red door.<br>
 Running is loud. Clear your play space, and stop if you feel sick.</p>
 <p>Play with friends: everyone types the same secret code. Leave it empty to play alone.<br>
@@ -265,7 +265,7 @@ box(50,-.5,0,8.4,1,8.4,0x4a3b30);box(50,1.75,4,8.4,3.5,.4,WALL);
 box(46,1.75,0,.4,3.5,8,WALL);box(54,1.75,0,.4,3.5,8,WALL);
 box(46.5,1.75,-4,1,3.5,.4,WALL);box(50.5,1.75,-4,2.2,3.5,.4,WALL);box(53.5,1.75,-4,1,3.5,.4,WALL);
 box(48.2,3.05,-4,2.4,.9,.4,WALL);box(52.3,2.95,-4,1.4,1.1,.4,WALL);
-box(52.3,-.5,-5,1.4,1,1.6,0x116622);
+box(52.3,1.2,-4,1.4,2.4,.4,WALL); // the old doorway is now solid wall
 solids.push(new THREE.Box3(V(47,0,-4.2),V(49.4,3.5,MZ))); // stops you walking into the mirror
 for(const x of[48,52]){const l=new THREE.PointLight(0xfff2dd,.8,9);l.position.set(x,2.8,-1);scene.add(l);}
 const behind=new THREE.PointLight(0xfff2dd,.8,9);behind.position.set(48.2,2.8,-6);scene.add(behind);
@@ -277,7 +277,7 @@ function art(w,h,draw){const c=document.createElement('canvas');c.width=w;c.heig
 function sign(text,x,y){const m=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.3),art(256,64,g=>{
   g.fillStyle='#fff';g.font='bold 40px sans-serif';g.textAlign='center';g.fillText(text,128,46);}));
   m.position.set(x,y,MZ+.02);scene.add(m);}
-sign('LEVEL 1',52.3,2.8);sign('COLOUR',50.5,1.8);
+sign('COLOUR',50.5,1.8);
 const R=.36,wheel=new THREE.Mesh(new THREE.CircleGeometry(R,48),art(256,256,g=>{
   for(let a=0;a<360;a+=2){g.fillStyle=`hsl(${a},100%,50%)`;g.beginPath();g.moveTo(128,128);
     g.arc(128,128,128,-(a+3)*Math.PI/180,-a*Math.PI/180);g.fill();}
@@ -338,6 +338,7 @@ function hideFuses(){
   fuses.forEach((f,i)=>{f.position.set(picked[i][0],.35,picked[i][1]);f.visible=true;});
 }
 function reset(msg){
+  inTwo=false;
   rig.position.set(0,0,12);rig.rotation.y=0;found=0;noise=0;memory=0;winTime=0;
   if(isHost&&!playing().length){beast.position.set(2,0,-12);goal.copy(beast.position);hideFuses();}
   if(!solids.includes(door))solids.push(door);door.mesh.visible=true;
@@ -357,6 +358,7 @@ function join(code){
     links.push(link);
     link.on('data',d=>{
       if(d.grab!==undefined){if(fuses[d.grab])fuses[d.grab].visible=false;return;}
+      if(d.key!==undefined){const k=keys[d.key];if(k)k.userData.st=Math.max(k.userData.st,d.st);return;}
       if(!d.me)return;
       link.playerId=d.me.id;update(d.me);
     });
@@ -378,6 +380,8 @@ function receive(d){ // friend's side: copy what the host says
   const w=d.world;
   w.fuses.forEach(([x,z,vis],i)=>{fuses[i].position.set(x,.35,z);fuses[i].visible=vis;});
   beast.position.set(w.beast[0],0,w.beast[1]);beast.rotation.y=w.beast[2];memory=w.beast[3];
+  w.keys.forEach((u,i)=>keys[i].userData=u);
+  const[lx,lz,ly,lh,lc]=w.lurker;lurker.position.set(lx,0,lz);lurker.rotation.y=ly;hunting=lh;calm=lc;
   d.players.filter(p=>p.id!==myId).forEach(update);
   for(const id of [...others.keys()])if(!d.players.some(p=>p.id===id))remove(id);
 }
@@ -413,7 +417,7 @@ function myState(head){
   const look=rig.quaternion.clone().multiply(camera.quaternion)
     .multiply(new THREE.Quaternion().setFromAxisAngle(V(0,1,0),Math.PI));
   return{id:myId,at:[head.x,head.z,me.rotation.y],look:look.toArray(),colour:fur.color.getHex(),
-    inLevel:!inLobby&&!winTime,noise,
+    inLevel:!inLobby&&!inTwo&&!winTime,inTwo,noise,
     hands:hands.map(h=>({p:h.mesh.position.toArray(),q:h.mesh.quaternion.toArray(),side:h.ctl.userData.side}))};
 }
 let wasBusy=false;
@@ -423,13 +427,16 @@ function sync(head,dt){
     if(busy&&!wasBusy&&(inLobby||winTime))hideFuses();
     wasBusy=busy;
   }
+  if(isHost)stalk(dt,head);
+  drawTwo(dt);
   sendTime-=dt;if(sendTime>0)return;
   sendTime=.05;
   if(hostLink&&hostLink.open)hostLink.send({me:myState(head)});
   if(isHost&&links.length){
     const packet={players:[myState(head),...[...others.values()].map(o=>o.data)],
       world:{fuses:fuses.map(f=>[f.position.x,f.position.z,f.visible]),
-        beast:[beast.position.x,beast.position.z,beast.rotation.y,memory]}};
+        beast:[beast.position.x,beast.position.z,beast.rotation.y,memory],
+        keys:keys.map(k=>k.userData),lurker:[lurker.position.x,lurker.position.z,lurker.rotation.y,hunting,calm]}};
     links.forEach(l=>l.open&&l.send(packet));
   }
 }
@@ -444,7 +451,7 @@ function checkDoor(){ // fuses are shared, so the door is too
 // ---- the monster ----
 function monster(dt,head){
   const look=beast.position.clone();look.y=1;
-  const here=!inLobby&&!winTime;
+  const here=!inLobby&&!inTwo&&!winTime;
   if(isHost){
     const targets=playing().map(o=>({p:V(o.data.at[0],1.4,o.data.at[1]),noise:o.data.noise}));
     if(here)targets.push({p:head,noise});
@@ -478,6 +485,158 @@ function monster(dt,head){
     reset('IT GOT YOU');place(0,12);
   }
 }
+
+// ---- level 2: the backrooms ----
+const N=13,C=2.2,CZ=80,at=(gx,gz)=>V((gx-6)*C,0,CZ+(gz-6)*C);
+let seed=11;const rnd=()=>(seed=seed*16807%2147483647)/2147483647; // same maze for everyone
+const grid=Array.from({length:N},()=>Array(N).fill(1));
+(function carve(x,z){
+  grid[z][x]=0;
+  for(const[dx,dz]of[[2,0],[-2,0],[0,2],[0,-2]].sort(()=>rnd()-.5)){
+    const a=x+dx,b=z+dz;
+    if(a>0&&b>0&&a<N-1&&b<N-1&&grid[b][a]){grid[z+dz/2][x+dx/2]=0;carve(a,b);}
+  }
+})(1,1);
+for(let z=1;z<N-1;z++)for(let x=1;x<N-1;x++)if((x+z)%2&&rnd()<.4)grid[z][x]=0; // more open
+const paper=texture(g=>{g.fillStyle='#c9b458';g.fillRect(0,0,256,256);
+  g.fillStyle='#b8a247';for(let x=0;x<256;x+=32)g.fillRect(x,0,8,256);
+  grime(g,250);g.fillStyle='#7d6c30';g.fillRect(0,240,256,16);});
+const carpet=texture(g=>{g.fillStyle='#8c7a3c';g.fillRect(0,0,256,256);grime(g,1500);});
+carpet.repeat.set(20,20);
+const basicOf=o=>new THREE.MeshBasicMaterial(Object.assign({fog:false},o));
+const sides=[0xbbbbbb,0xbbbbbb,0xffffff,0xffffff,0xe6e6e6,0xe6e6e6].map(c=>basicOf({map:paper,color:c}));
+const wallGeo=new THREE.BoxGeometry(C,3,C);
+const EX=7; // the exit door is in the far wall
+for(let z=0;z<N;z++)for(let x=0;x<N;x++){
+  if(!grid[z][x]||(x===EX&&z===0))continue;
+  const m=new THREE.Mesh(wallGeo,sides);m.position.copy(at(x,z));m.position.y=1.5;scene.add(m);
+}
+function flatPlane(y,m,rx){const p=new THREE.Mesh(new THREE.PlaneGeometry(N*C,N*C),m);p.position.set(0,y,CZ);p.rotation.x=rx;scene.add(p);}
+flatPlane(.01,basicOf({map:carpet}),-Math.PI/2);flatPlane(3,basicOf({color:0xb5a662}),Math.PI/2);
+for(let z=1;z<N-1;z+=2)for(let x=1;x<N-1;x+=2){
+  const l=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.6),basicOf({color:0xfffbe0}));
+  l.position.copy(at(x,z));l.position.y=2.99;l.rotation.x=Math.PI/2;scene.add(l);
+}
+// exit door with 5 locks
+const door2=new THREE.Group();door2.position.copy(at(EX,0));scene.add(door2);
+function bit(g,w,h,d,c,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),basicOf({color:c}));m.position.set(x,y,z);g.add(m);return m;}
+bit(door2,C,3,.3,0x5a3a1c,0,1.5,.95);
+const locks=[0,1,2,3,4].map(i=>bit(door2,.18,.28,.08,0x222222,(i-2)*.36,1.3,1.12));
+// keys: state 0 = hidden, 1 = carried by the team, 2 = in the door
+const keys=[0,1,2,3,4].map(()=>{
+  const k=new THREE.Group(),gold=basicOf({color:0xffcc22});
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.1,.025,8,20),gold);ring.position.y=.12;k.add(ring);
+  bit(k,.04,.26,.04,0xffcc22,0,-.11,0);bit(k,.1,.04,.04,0xffcc22,.05,-.2,0);bit(k,.08,.04,.04,0xffcc22,.04,-.12,0);
+  scene.add(k);k.userData={x:1,z:1,st:0};return k;
+});
+function hideKeys(){
+  const open=[];
+  for(let z=1;z<N-1;z++)for(let x=1;x<N-1;x++)if(!grid[z][x]&&(z<8||x<4||x>8))open.push([x,z]);
+  open.sort(()=>Math.random()-.5);
+  const picked=[];
+  for(const[x,z]of open)if(picked.length<5&&picked.every(([a,b])=>Math.abs(x-a)+Math.abs(z-b)>4))picked.push([x,z]);
+  for(const p of open)if(picked.length<5&&!picked.includes(p))picked.push(p);
+  keys.forEach((k,i)=>k.userData={x:picked[i][0],z:picked[i][1],st:0});
+}
+hideKeys();
+// the thing in the backrooms: tall, black, white eyes
+const lurker=new THREE.Group();scene.add(lurker);
+bit(lurker,.4,1.1,.25,0x0a0a0a,0,1.55,0);bit(lurker,.34,.42,.3,0x0a0a0a,0,2.35,0);
+// legs and arms swing from the hips and shoulders
+function limb(x,y,w,h){const g=new THREE.Group();g.position.set(x,y,0);lurker.add(g);bit(g,w,h,w,0x0a0a0a,0,-h/2,0);return g;}
+const lLegs=[-.13,.13].map(x=>limb(x,1.05,.1,1.05)),lArms=[-.32,.32].map(x=>limb(x,2.05,.08,1.6));
+lurker.rotation.order='YXZ';let stride=0;
+for(const x of[-.08,.08])bit(lurker,.05,.05,.02,0xffffff,x,2.4,.16);
+lurker.position.copy(at(1,1));
+let inTwo=false,hunting=false,calm=6,wasTwo=false;
+const cellOf=p=>[Math.round(p.x/C)+6,Math.round((p.z-CZ)/C)+6];
+const free=(x,z)=>grid[z]&&grid[z][x]===0;
+function nextStep(from,to){ // shortest way through the maze
+  const[fx,fz]=cellOf(from),[tx,tz]=cellOf(to);
+  if(fx===tx&&fz===tz)return to;
+  const seen=new Set([tx+','+tz]),queue=[[tx,tz]];
+  while(queue.length){
+    const[x,z]=queue.shift();
+    for(const[a,b]of[[x+1,z],[x-1,z],[x,z+1],[x,z-1]]){
+      if(seen.has(a+','+b)||!free(a,b))continue;
+      if(a===fx&&b===fz)return at(x,z);
+      seen.add(a+','+b);queue.push([a,b]);
+    }
+  }
+  return from;
+}
+function sees(a,b){const n=Math.ceil(a.distanceTo(b)/.4);
+  for(let i=1;i<n;i++){const[x,z]=cellOf(a.clone().lerp(b,i/n));if(!free(x,z))return false;}return true;}
+function stalk(dt,head){ // only the host moves it
+  const targets=[...others.values()].filter(o=>o.data.inTwo).map(o=>V(o.data.at[0],0,o.data.at[1]));
+  if(inTwo)targets.push(V(head.x,0,head.z));
+  const busy=targets.length>0;
+  if(busy&&!wasTwo){hideKeys();lurker.position.copy(at(1,1));calm=8;}
+  wasTwo=busy;
+  if(!busy)return;
+  calm-=dt;if(calm>0){hunting=false;return;}
+  targets.sort((a,b)=>lurker.position.distanceTo(a)-lurker.position.distanceTo(b));
+  const prey=targets[0];
+  hunting=lurker.position.distanceTo(prey)<14&&sees(lurker.position,prey);
+  const d=nextStep(lurker.position,prey).clone().sub(lurker.position);d.y=0;
+  if(d.length()>.05){
+    lurker.rotation.y=Math.atan2(d.x,d.z);
+    lurker.position.add(d.clampLength(0,(hunting?3.2:1.4)*dt));
+  }
+}
+function setKey(i,st){keys[i].userData.st=st;if(hostLink&&hostLink.open)hostLink.send({key:i,st});}
+function enterTwo(){
+  reset('Level 2: find 5 keys and bring them to the door');inTwo=true;inLobby=false;place(at(5,11).x,at(5,11).z);
+}
+function levelTwo(dt,head){
+  // walls
+  const[cx,cz]=cellOf(head);
+  const shut=keys.some(k=>k.userData.st!==2);
+  for(let z=cz-1;z<=cz+1;z++)for(let x=cx-1;x<=cx+1;x++){
+    if(free(x,z)||(x===EX&&z===0&&!shut))continue;
+    const p=at(x,z),h=C/2,nx=Math.max(p.x-h,Math.min(head.x,p.x+h)),nz=Math.max(p.z-h,Math.min(head.z,p.z+h));
+    const dx=head.x-nx,dz=head.z-nz,len=Math.hypot(dx,dz);
+    if(len<.3&&len>1e-5){const k=(.3-len)/len;rig.position.x+=dx*k;rig.position.z+=dz*k;head.x+=dx*k;head.z+=dz*k;}
+  }
+  const front=at(EX,1),atDoor=Math.hypot(head.x-front.x,head.z-front.z)<1.3;
+  keys.forEach((k,i)=>{
+    const d=k.userData,p=at(d.x,d.z);
+    if(d.st===0&&(Math.hypot(head.x-p.x,head.z-p.z)<.65||hands.some(h=>h.mesh.position.distanceTo(k.position)<.3))){
+      setKey(i,1);show('Got a key! Take it to the door');
+    }else if(d.st===1&&atDoor){
+      setKey(i,2);const n=keys.filter(q=>q.userData.st===2).length;
+      show(n<5?'Keys in the door: '+n+' / 5':'The door is open. GO!');
+    }
+  });
+  if(!shut&&head.z<at(EX,0).z+.4){toLobby('You escaped the Backrooms!');return;}
+  if(calm<=0&&Math.hypot(head.x-lurker.position.x,head.z-lurker.position.z)<.8){
+    place(at(5,11).x,at(5,11).z);show('IT GOT YOU');
+    if(isHost){lurker.position.copy(at(1,1));calm=5;}
+  }
+}
+function drawTwo(dt){
+  const n=keys.filter(k=>k.userData.st===2).length;
+  locks.forEach((l,i)=>l.material.color.setHex(i<n?0xffcc22:0x222222));
+  door2.visible=n<5;
+  // run when hunting, slow creep when searching, stand still while waiting
+  const moving=calm<=0;stride+=dt*(hunting?14:5);
+  const swing=moving?Math.sin(stride)*(hunting?1.1:.4):0;
+  lLegs.forEach((l,i)=>l.rotation.x=i?swing:-swing);
+  lArms.forEach((a,i)=>a.rotation.x=(i?-swing:swing)-(moving&&hunting?.7:0));
+  lurker.rotation.x=moving&&hunting?.28:0; // leans forward to sprint
+  keys.forEach(k=>{const d=k.userData;k.visible=d.st===0;k.position.copy(at(d.x,d.z));k.position.y=.5;k.rotation.y+=dt*2;});
+}
+// teleport table in the corner: touch a button with your hand
+box(53.1,.85,-3.35,1.2,.1,.8,0x6b4424);
+for(const x of[52.6,53.6])for(const z of[-3.65,-3.05])box(x,.4,z,.09,.8,.09,0x4a2f18);
+const buttons=[[52.8,0xcc2222,'LEVEL 1'],[53.4,0xddbb22,'LEVEL 2']].map(([x,c,text])=>{
+  const b=new THREE.Mesh(new THREE.CylinderGeometry(.11,.13,.08,24),new THREE.MeshBasicMaterial({color:c}));
+  b.position.set(x,.94,-3.15);scene.add(b);
+  const t=new THREE.Mesh(new THREE.PlaneGeometry(.56,.14),art(256,64,g=>{
+    g.fillStyle='#fff';g.font='bold 44px sans-serif';g.textAlign='center';g.fillText(text,128,48);}));
+  t.position.set(x,1.25,-3.4);scene.add(t);
+  return b;
+});
 
 // a link ending in #yourcode fills in the room code
 document.getElementById('code').value=location.hash.slice(1).replace(/[^a-z0-9]/gi,'').slice(0,12);
@@ -532,11 +691,22 @@ function frame(){
       if(r<R&&p.z<MZ+.15)fur.color.setHSL((Math.atan2(y,x)/(2*Math.PI)+1)%1,1,1-.5*r/R);
     }
     updateMirror(head);
-    if(head.x>51.6&&head.x<53&&head.z<-3.9){
+    const pressed=buttons.findIndex(b=>hands.some(h=>h.mesh.position.distanceTo(b.position)<.17));
+    if(pressed===1){enterTwo();return;}
+    if(pressed===0){
       inLobby=false;reset('Level 1: find 5 fuses. Stay quiet.');place(0,12);
     }
     gain.gain.value=0;
     monster(dt,head);sync(head,dt); // friends may still be in level 1
+    labelTime-=dt;label.visible=labelTime>0;
+    renderer.render(scene,camera);return;
+  }
+
+  if(inTwo){
+    levelTwo(dt,head);
+    monster(dt,head);sync(head,dt);
+    const far=lurker.position.distanceTo(V(head.x,0,head.z));
+    osc.frequency.value=hunting?120:40;gain.gain.value=Math.max(0,1-far/14)*.25;
     labelTime-=dt;label.visible=labelTime>0;
     renderer.render(scene,camera);return;
   }
@@ -569,7 +739,7 @@ document.getElementById('go').onclick=async()=>{
     if(!audio)sound();audio.resume();
     session.addEventListener('end',()=>gain.gain.value=0);
     await renderer.xr.setSession(session);
-    toLobby('Walk through the LEVEL 1 door to play');
+    toLobby('Pick a level at the table in the corner');
     join(document.getElementById('code').value.trim());
   }catch(e){
     document.getElementById('err').textContent='Could not start VR. Open this page in your headset browser over https.';
