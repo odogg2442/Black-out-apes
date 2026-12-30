@@ -4,7 +4,7 @@
 <style>body{margin:0;background:#000;color:#eee;font:18px sans-serif;text-align:center}
 #menu{padding:12vh 20px}button{font-size:28px;padding:16px 40px}</style></head>
 <body>
-<div id="menu"><h1>BLACKOUT APES</h1>
+<div id="menu"><h1>BLACKOUT APES</h1><p>NEW VERSION: two jump scares</p>
 <p>Left stick to walk, right stick to turn. Find 5 fuses, then escape through the red door.<br>
 Running is loud. Clear your play space, and stop if you feel sick.</p>
 <p>Play with friends: everyone types the same secret code. Leave it empty to play alone.<br>
@@ -132,14 +132,20 @@ panel(1.6,9.3,0,.03,-20.25,0,flat({color:0xc9a66b})).rotation.x=-Math.PI/2; // p
 function thing(geo,c,x,y,z){const o=new THREE.Mesh(geo,flat({color:c}));o.position.set(x,y,z);outside.add(o);}
 for(const[x,z]of[[-4,-19],[4.2,-18],[-3.5,-23],[3.6,-22.5]]){
   thing(new THREE.CylinderGeometry(.18,.25,1.6,8),0x6b4424,x,.8,z);
-  thing(new THREE.SphereGeometry(.9,12,10),0x2f7d32,x,2.1,z);
-  thing(new THREE.SphereGeometry(.6,12,10),0x3c9440,x+.3,2.7,z);
+  thing(new THREE.SphereGeometry(.9,32,24),0x2f7d32,x,2.1,z);
+  thing(new THREE.SphereGeometry(.6,32,24),0x3c9440,x+.3,2.7,z);
 }
 for(let i=0;i<50;i++){ // flowers beside the path
   const x=(i%2?1:-1)*(1.1+Math.random()*4.4),z=-16.5-Math.random()*8;
   thing(new THREE.SphereGeometry(.07,8,6),[0xffdd33,0xff5577,0xffffff][i%3],x,.1,z);
 }
-thing(new THREE.SphereGeometry(.7,16,12),0xfff2a0,3,6.5,-24.6); // sun
+thing(new THREE.SphereGeometry(.7,40,30),0xfff2a0,3,6.5,-24.6); // sun
+for(const[x,z]of[[-4,-19],[4.2,-18],[-3.5,-23],[3.6,-22.5]])for(let i=0;i<14;i++)
+  thing(new THREE.SphereGeometry(.3,18,14),[0x2f7d32,0x3c9440,0x4aa34a][i%3],x+Math.cos(i*2.4)*.8,2+(i%5)*.22,z+Math.sin(i*2.4)*.8);
+{const blades=new THREE.InstancedMesh(new THREE.ConeGeometry(.025,.2,5),flat({color:0x66b84a}),700),o=new THREE.Object3D();
+ for(let i=0;i<700;i++){const side=i%2?1:-1;o.position.set(side*(.9+Math.random()*4.9),.1,-15.8-Math.random()*9);
+   o.rotation.set(Math.random()*.4-.2,0,Math.random()*.4-.2);o.updateMatrix();blades.setMatrixAt(i,o.matrix);}
+ outside.add(blades);}
 for(const[x,z,w,d]of[[-6.3,-20.25,.6,9.5],[6.3,-20.25,.6,9.5],[0,-25.3,13,.6]])
   solids.push(new THREE.Box3(V(x-w/2,0,z-d/2),V(x+w/2,8,z+d/2)));
 
@@ -164,13 +170,13 @@ function blocked(a,b){
 const fur=mat(0x7a4b2a),skin=mat(0xd9ad85),dark=new THREE.MeshBasicMaterial({color:0x111111});
 const me=new THREE.Group();scene.add(me);
 function piece(parent,geo,m,x,y,z){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);parent.add(o);return o;}
-const orb=r=>new THREE.SphereGeometry(r,14,10);
+const orb=r=>new THREE.SphereGeometry(r,32,22);
 function torso(g){ // front is +z
-  piece(g,new THREE.CapsuleGeometry(.19,.22,4,12),fur,0,.86,0);
+  piece(g,new THREE.CapsuleGeometry(.19,.22,8,20),fur,0,.86,0);
   piece(g,orb(.1),skin,0,.86,.17).scale.set(.75,1.9,.4);
   return [-1,1].map(s=>{
     const leg=new THREE.Group();leg.position.set(s*.09,.62,0);g.add(leg);
-    piece(leg,new THREE.CapsuleGeometry(.065,.44,4,8),fur,0,-.29,0);
+    piece(leg,new THREE.CapsuleGeometry(.065,.44,8,20),fur,0,-.29,0);
     piece(leg,orb(.08),fur,0,-.57,.03).scale.set(1,.6,1.3);
     for(let t=-1;t<=1;t++)piece(leg,orb(.025),skin,t*.04,-.59,.13);
     return leg;
@@ -178,14 +184,14 @@ function torso(g){ // front is +z
 }
 function hand(g){ // long fingers pointing -z
   piece(g,orb(.08),fur,0,0,0).scale.set(1,.7,1.1);
-  for(let f=0;f<4;f++)piece(g,new THREE.CapsuleGeometry(.014,.09,3,6),skin,(f-1.5)*.033,0,-.13).rotation.x=Math.PI/2;
+  for(let f=0;f<4;f++)piece(g,new THREE.CapsuleGeometry(.014,.09,8,20),skin,(f-1.5)*.033,0,-.13).rotation.x=Math.PI/2;
 }
 const mine=new THREE.Group();mine.rotation.y=Math.PI;mine.position.z=.14;me.add(mine);
 const legs=torso(mine);
 const hands=[0,1].map(i=>{
   const ctl=renderer.xr.getController(i);rig.add(ctl);
   const mesh=new THREE.Group();scene.add(mesh);hand(mesh);
-  const arm=piece(scene,new THREE.CylinderGeometry(.095,.065,1,10),fur,0,0,0);
+  const arm=piece(scene,new THREE.CylinderGeometry(.095,.065,1,24),fur,0,0,0);
   ctl.userData.side=i?1:-1;
   ctl.addEventListener('connected',e=>{ctl.userData.side=e.data.handedness==='right'?1:-1;});
   return{ctl,mesh,arm};
@@ -225,25 +231,50 @@ const fuses=spots.map(([x,z])=>{
 // monster
 const beast=new THREE.Group();scene.add(beast);
 function part(geo,x,y,z,m=mat(0x14100e)){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);beast.add(o);}
-// four-legged shaggy beast with huge shiny eyes (front is +z)
-const basic=c=>new THREE.MeshBasicMaterial({color:c}),ball=r=>new THREE.SphereGeometry(r,12,10);
+// knuckle-walking ape with huge shiny eyes (front is +z)
+const basic=c=>new THREE.MeshBasicMaterial({color:c}),ball=r=>new THREE.SphereGeometry(r,28,20);
 const trunk=new THREE.Group();beast.add(trunk);
 function on(g,geo,x,y,z,m=mat(0x14100e)){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o;}
 on(trunk,ball(.5),0,1,.25);on(trunk,ball(.4),0,.9,-.4);on(trunk,ball(.36),0,1.15,.75);
-for(let i=0;i<7;i++)on(trunk,new THREE.ConeGeometry(.1,.4,5),0,1.5-i*.04,.3-i*.17);
 for(const s of[-1,1]){
-  on(trunk,new THREE.ConeGeometry(.1,.45,6),s*.24,1.55,.7);
+  on(trunk,ball(.13),s*.39,1.27,.72,mat(0x14100e)).scale.z=.5; // round ape ears
+  on(trunk,ball(.07),s*.4,1.27,.77,mat(0x5a4a44)).scale.z=.4;
   on(trunk,ball(.13),s*.15,1.22,1.03,basic(0x99eeff));
   on(trunk,ball(.06),s*.15,1.21,1.15,basic(0x000000));
   on(trunk,ball(.022),s*.12,1.25,1.2,basic(0xffffff));
 }
-for(let i=-3;i<=3;i++)on(trunk,new THREE.BoxGeometry(.04,.1,.04),i*.05,.96+(i%2)*.02,1.07,basic(0xddddcc));
+// ape face: heavy brow, muzzle, nostrils and a bloody open mouth
+const hide=mat(0x5a4a44),blood=basic(0x8a0606),tooth=basic(0xe8e0c8);
+on(trunk,new THREE.CapsuleGeometry(.075,.34,8,20),0,1.37,1.05,hide).rotation.z=Math.PI/2;
+on(trunk,ball(.2),0,1.02,1.03,hide).scale.set(1.25,.85,.9);
+for(const s of[-1,1])on(trunk,ball(.025),s*.05,1.1,1.2,basic(0x050000));
+on(trunk,ball(.12),0,.96,1.15,basic(0x240202)).scale.set(1.45,.6,.6);
+for(let i=-3;i<=3;i++)for(const top of[1,-1]){
+  const fang=Math.abs(i)===2,len=fang?.11:.055;
+  const t=on(trunk,new THREE.ConeGeometry(fang?.025:.018,len,10),i*.043,.96+top*(.062-len/2),1.23,tooth);
+  if(top>0)t.rotation.x=Math.PI;
+  on(trunk,ball(fang?.014:.009),i*.043,.96+top*(.062-len),1.235,blood); // red tips
+}
+for(const[x,y]of[[-.09,.86],[.06,.83],[.1,.88]])on(trunk,ball(.018),x,y,1.2,blood).scale.y=2; // drips
 const paws=[[-.38,.45],[.38,.45],[-.32,-.45],[.32,-.45]].map(([x,z])=>{
   const leg=new THREE.Group();leg.position.set(x,.95,z);beast.add(leg);
-  on(leg,new THREE.CapsuleGeometry(.12,.65,4,8),0,-.42,0);
-  for(let k=-1;k<=1;k++)on(leg,new THREE.ConeGeometry(.035,.18,5),k*.07,-.88,.14,basic(0xbbbbaa)).rotation.x=Math.PI/2;
+  on(leg,new THREE.CapsuleGeometry(z>0?.15:.12,.65,8,20),0,-.42,0);
+  on(leg,ball(z>0?.17:.14),0,-.8,.04).scale.y=.7; // fist
+  for(let k=-1;k<=1;k++){
+    on(leg,new THREE.ConeGeometry(.035,.2,14),k*.07,-.88,.22,basic(0xbbbbaa)).rotation.x=Math.PI/2;
+    on(leg,new THREE.ConeGeometry(.021,.11,14),k*.07,-.88,.27,basic(0x8a0606)).rotation.x=Math.PI/2; // bloody tip
+  }
   return leg;
 });
+const tuftGeo=new THREE.ConeGeometry(.045,.2,7),tuftMat=mat(0x1d1714),up=V(0,1,0);
+for(const[y,z,r,n]of[[1,.25,.5,90],[.9,-.4,.4,60],[1.15,.75,.36,40]]){
+  for(let i=0;i<n;i++){ // spread evenly over each ball of the body
+    const h=1-2*(i+.5)/n,a=i*2.4,d=V(Math.cos(a)*Math.sqrt(1-h*h),h,Math.sin(a)*Math.sqrt(1-h*h));
+    if(z>.5&&d.z>.35)continue; // keep the face clear
+    const t=on(trunk,tuftGeo,d.x*r,y+d.y*r,z+d.z*r,tuftMat);
+    t.quaternion.setFromUnitVectors(up,d.clone().add(V(0,0,-.8)).normalize());
+  }
+}
 let gait=0;
 const eyes=new THREE.PointLight(0x99eeff,1,3);eyes.position.set(0,1.3,1.5);beast.add(eyes);
 
@@ -319,7 +350,7 @@ function sound(){
   osc.type='sawtooth';gain.gain.value=0;osc.connect(gain).connect(audio.destination);osc.start();
 }
 
-let walk=0,canTurn=true,found,noise,memory,goal=V(),winTime;
+let bite=0,scare=0,walk=0,canTurn=true,found,noise,memory,goal=V(),winTime;
 // new hiding places every time: corners, along walls, tight behind pillars and crates
 function hideFuses(){
   const places=[];
@@ -338,6 +369,7 @@ function hideFuses(){
   fuses.forEach((f,i)=>{f.position.set(picked[i][0],.35,picked[i][1]);f.visible=true;});
 }
 function reset(msg){
+  scare=0;bite=0;slashes.forEach(m=>m.visible=false);splats.forEach(m=>m.visible=false);
   inTwo=false;
   rig.position.set(0,0,12);rig.rotation.y=0;found=0;noise=0;memory=0;winTime=0;
   if(isHost&&!playing().length){beast.position.set(2,0,-12);goal.copy(beast.position);hideFuses();}
@@ -417,7 +449,7 @@ function myState(head){
   const look=rig.quaternion.clone().multiply(camera.quaternion)
     .multiply(new THREE.Quaternion().setFromAxisAngle(V(0,1,0),Math.PI));
   return{id:myId,at:[head.x,head.z,me.rotation.y],look:look.toArray(),colour:fur.color.getHex(),
-    inLevel:!inLobby&&!inTwo&&!winTime,inTwo,noise,
+    inLevel:!inLobby&&!inTwo&&!winTime&&!scare,inTwo,noise,
     hands:hands.map(h=>({p:h.mesh.position.toArray(),q:h.mesh.quaternion.toArray(),side:h.ctl.userData.side}))};
 }
 let wasBusy=false;
@@ -451,7 +483,7 @@ function checkDoor(){ // fuses are shared, so the door is too
 // ---- the monster ----
 function monster(dt,head){
   const look=beast.position.clone();look.y=1;
-  const here=!inLobby&&!inTwo&&!winTime;
+  const here=!inLobby&&!inTwo&&!winTime&&!scare;
   if(isHost){
     const targets=playing().map(o=>({p:V(o.data.at[0],1.4,o.data.at[1]),noise:o.data.noise}));
     if(here)targets.push({p:head,noise});
@@ -482,7 +514,7 @@ function monster(dt,head){
   trunk.position.y=Math.abs(Math.sin(gait))*(running?.14:.04);
   trunk.rotation.x=running?Math.sin(gait)*.1:0;
   if(here&&Math.hypot(head.x-beast.position.x,head.z-beast.position.z)<.9&&head.y<2.4){
-    reset('IT GOT YOU');place(0,12);
+    scare=2.2; // grabbed!
   }
 }
 
@@ -525,7 +557,7 @@ const locks=[0,1,2,3,4].map(i=>bit(door2,.18,.28,.08,0x222222,(i-2)*.36,1.3,1.12
 // keys: state 0 = hidden, 1 = carried by the team, 2 = in the door
 const keys=[0,1,2,3,4].map(()=>{
   const k=new THREE.Group(),gold=basicOf({color:0xffcc22});
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(.1,.025,8,20),gold);ring.position.y=.12;k.add(ring);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(.1,.025,16,48),gold);ring.position.y=.12;k.add(ring);
   bit(k,.04,.26,.04,0xffcc22,0,-.11,0);bit(k,.1,.04,.04,0xffcc22,.05,-.2,0);bit(k,.08,.04,.04,0xffcc22,.04,-.12,0);
   scene.add(k);k.userData={x:1,z:1,st:0};return k;
 });
@@ -541,12 +573,29 @@ function hideKeys(){
 hideKeys();
 // the thing in the backrooms: tall, black, white eyes
 const lurker=new THREE.Group();scene.add(lurker);
-bit(lurker,.4,1.1,.25,0x0a0a0a,0,1.55,0);bit(lurker,.34,.42,.3,0x0a0a0a,0,2.35,0);
+const ink=basicOf({color:0x0a0a0a});
+function smooth(g,geo,x,y,z){const m=new THREE.Mesh(geo,ink);m.position.set(x,y,z);g.add(m);return m;}
+smooth(lurker,new THREE.CapsuleGeometry(.075,.85,8,20),0,1.55,-.03);
+smooth(lurker,new THREE.SphereGeometry(.17,32,24),0,2.4,0).scale.set(.85,1.55,.9); // long skull
+for(let i=0;i<7;i++){const rib=smooth(lurker,new THREE.TorusGeometry(.13-Math.abs(i-4)*.008,.012,8,28),0,1.3+i*.09,0);rib.rotation.x=Math.PI/2;rib.scale.y=.7;}
+for(let i=0;i<8;i++)smooth(lurker,new THREE.ConeGeometry(.022,.14,8),0,1.2+i*.11,-.13).rotation.x=-Math.PI/2; // spine
+// huge hollow mouth full of needle teeth
+bit(lurker,.17,.14,.02,0x3a0000,0,2.25,.15);
+for(let i=-3;i<=3;i++){
+  const up=new THREE.Mesh(new THREE.ConeGeometry(.01,.07+(i%2?0:.025),6),basicOf({color:0xe8e4d0}));
+  up.position.set(i*.025,2.29,.17);up.rotation.x=Math.PI;lurker.add(up);
+  const low=up.clone();low.position.set(i*.025+.012,2.21,.17);low.rotation.x=0;lurker.add(low);
+}
 // legs and arms swing from the hips and shoulders
-function limb(x,y,w,h){const g=new THREE.Group();g.position.set(x,y,0);lurker.add(g);bit(g,w,h,w,0x0a0a0a,0,-h/2,0);return g;}
-const lLegs=[-.13,.13].map(x=>limb(x,1.05,.1,1.05)),lArms=[-.32,.32].map(x=>limb(x,2.05,.08,1.6));
+function limb(x,y,w,h){const g=new THREE.Group();g.position.set(x,y,0);lurker.add(g);
+  smooth(g,new THREE.CapsuleGeometry(w/2,h/2-w,8,16),0,-h/4,0);smooth(g,new THREE.CapsuleGeometry(w*.4,h/2-w,8,16),0,-h*.75,0);
+  smooth(g,new THREE.SphereGeometry(w*.65,20,16),0,-h/2,0); // knee or elbow
+  for(let f=-1.5;f<=1.5;f++)smooth(g,new THREE.ConeGeometry(.011,.36,8),f*.028,-h-.14,.02).rotation.set(Math.PI,0,f*.18);
+  return g;}
+const lLegs=[-.09,.09].map(x=>limb(x,1.1,.058,1.1)),lArms=[-.2,.2].map(x=>limb(x,2.05,.046,1.75));
 lurker.rotation.order='YXZ';let stride=0;
-for(const x of[-.08,.08])bit(lurker,.05,.05,.02,0xffffff,x,2.4,.16);
+for(const x of[-.065,.065]){ // deep sockets with tiny pupils
+  bit(lurker,.075,.09,.02,0x000000,x,2.46,.145);bit(lurker,.028,.028,.02,0xffffff,x,2.46,.16);}
 lurker.position.copy(at(1,1));
 let inTwo=false,hunting=false,calm=6,wasTwo=false;
 const cellOf=p=>[Math.round(p.x/C)+6,Math.round((p.z-CZ)/C)+6];
@@ -588,7 +637,38 @@ function setKey(i,st){keys[i].userData.st=st;if(hostLink&&hostLink.open)hostLink
 function enterTwo(){
   reset('Level 2: find 5 keys and bring them to the door');inTwo=true;inLobby=false;place(at(5,11).x,at(5,11).z);
 }
+// green arrows on the floor to the door, once all 5 keys are found
+const arrowGeo=new THREE.ConeGeometry(.18,.36,3).rotateX(Math.PI/2).scale(1,.15,1);
+const arrows=Array.from({length:60},()=>{const a=new THREE.Mesh(arrowGeo,basicOf({color:0x22ff55}));a.visible=false;scene.add(a);return a;});
+function drawTrail(head){
+  let used=0;
+  if(keys.every(k=>k.userData.st>0)){
+    const next=new Map([[EX+',1',null]]),queue=[[EX,1]];
+    while(queue.length){
+      const[x,z]=queue.shift();
+      for(const[a,b]of[[x+1,z],[x-1,z],[x,z+1],[x,z-1]]){
+        if(next.has(a+','+b)||!free(a,b))continue;
+        next.set(a+','+b,[x,z]);queue.push([a,b]);
+      }
+    }
+    let cell=cellOf(head);const points=[];
+    while(cell&&next.has(cell.join())){points.push(at(...cell));cell=next.get(cell.join());}
+    if(points.length){
+      points.push(at(EX,0).add(V(0,0,1.3)));
+      for(let i=0;i+1<points.length;i++){
+        const d=points[i+1].clone().sub(points[i]),angle=Math.atan2(d.x,d.z);
+        for(const t of[.25,.75]){
+          if(used>=arrows.length)break;
+          const a=arrows[used++];a.position.copy(points[i]).addScaledVector(d,t);a.position.y=.06;a.rotation.y=angle;a.visible=true;
+        }
+      }
+    }
+  }
+  for(;used<arrows.length;used++)arrows[used].visible=false;
+}
 function levelTwo(dt,head){
+  drawTrail(head);
+  if(bite>0)return; // it already has you
   // walls
   const[cx,cz]=cellOf(head);
   const shut=keys.some(k=>k.userData.st!==2);
@@ -610,8 +690,7 @@ function levelTwo(dt,head){
   });
   if(!shut&&head.z<at(EX,0).z+.4){toLobby('You escaped the Backrooms!');return;}
   if(calm<=0&&Math.hypot(head.x-lurker.position.x,head.z-lurker.position.z)<.8){
-    place(at(5,11).x,at(5,11).z);show('IT GOT YOU');
-    if(isHost){lurker.position.copy(at(1,1));calm=5;}
+    bite=2.8; // picked up!
   }
 }
 function drawTwo(dt){
@@ -641,6 +720,56 @@ const buttons=[[52.8,0xcc2222,'LEVEL 1'],[53.4,0xddbb22,'LEVEL 2']].map(([x,c,te
 // a link ending in #yourcode fills in the room code
 document.getElementById('code').value=location.hash.slice(1).replace(/[^a-z0-9]/gi,'').slice(0,12);
 
+// jump scare: red claw marks across your view
+const slashes=[-1,0,1].map(i=>{
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(.035,.75),
+    new THREE.MeshBasicMaterial({color:0xaa0000,depthTest:false,fog:false,transparent:true}));
+  m.position.set(i*.11,-i*.03,-.6);m.rotation.z=.65;m.renderOrder=10;m.visible=false;camera.add(m);return m;
+});
+function jumpScare(dt,head){
+  scare-=dt;const t=2.2-scare; // seconds since the grab
+  const f=V(0,0,-1).applyQuaternion(camera.quaternion).applyQuaternion(rig.quaternion);f.y=0;f.normalize();
+  beast.position.copy(head).addScaledVector(f,t<.15?2.6-t*6:1.7);beast.position.y=head.y-1.15;
+  beast.rotation.y=Math.atan2(-f.x,-f.z);
+  trunk.position.y=Math.sin(t*40)*.03;trunk.rotation.x=-.15;
+  // both arms grab, then take turns slashing
+  paws[0].rotation.x=t<.8?-1.75:-1.4-Math.sin((t-.8)*14)*.9;
+  paws[1].rotation.x=t<.8?-1.75:-1.4+Math.sin((t-.8)*14)*.9;
+  paws[2].rotation.x=paws[3].rotation.x=0;
+  slashes.forEach((m,i)=>m.visible=t>1+i*.12);
+  osc.frequency.value=500+Math.sin(t*50)*220;gain.gain.value=.3;
+  const session=renderer.xr.getSession();
+  for(const src of session.inputSources){const h=src.gamepad&&src.gamepad.hapticActuators;if(h&&h[0])h[0].pulse(1,60);}
+}
+
+// level 2 jump scare: lifted, bitten, blood on the screen
+const splats=[[-.22,.14,.09],[.2,.18,.07],[.25,-.12,.11],[-.18,-.17,.08],[0,.02,.06],[.05,-.22,.06],[-.3,-.02,.05]]
+ .flatMap(([x,y,r])=>[[x,y,r],...[1,2,3,4,5].map(i=>[x+Math.cos(i*1.9)*r*1.4,y+Math.sin(i*2.3)*r*1.4,r*.22])])
+ .map(([x,y,r])=>{
+  const m=new THREE.Mesh(new THREE.CircleGeometry(r,14),
+    new THREE.MeshBasicMaterial({color:0x8a0303,depthTest:false,fog:false,transparent:true,opacity:.92}));
+  m.position.set(x,y,-.6);m.renderOrder=11;m.visible=false;camera.add(m);return m;
+});
+function eaten(dt,head){
+  bite-=dt;const t=2.8-bite; // seconds since it grabbed you
+  const f=V(0,0,-1).applyQuaternion(camera.quaternion).applyQuaternion(rig.quaternion);f.y=0;f.normalize();
+  rig.position.y=Math.min(1,t/1.2)*.6; // lifted off the floor
+  const lunge=Math.max(0,Math.min(1,(t-1.4)*6));
+  lurker.position.copy(head).addScaledVector(f,.8-lunge*.45);lurker.position.y=head.y-2.25;
+  lurker.rotation.set(lunge*.12,Math.atan2(-f.x,-f.z),Math.sin(t*30)*.03);
+  lArms.forEach((a,i)=>a.rotation.x=-Math.min(1,t*2)*1.5+Math.sin(t*25+i*3)*.08);
+  lLegs.forEach(l=>l.rotation.x=0);
+  splats.forEach((m,i)=>m.visible=t>1.5+(i%6)*.05);
+  osc.frequency.value=t<1.4?90+t*120:60;gain.gain.value=.3;
+  if(t>1.4&&t<1.6)for(const src of renderer.xr.getSession().inputSources){
+    const h=src.gamepad&&src.gamepad.hapticActuators;if(h&&h[0])h[0].pulse(1,200);}
+}
+function afterBite(){
+  rig.position.y=0;splats.forEach(m=>m.visible=false);
+  place(at(5,11).x,at(5,11).z);show('IT GOT YOU');
+  if(isHost){lurker.position.copy(at(1,1));calm=5;}
+}
+
 const clock=new THREE.Clock();
 function frame(){
   const dt=Math.min(clock.getDelta(),1/40);
@@ -652,6 +781,7 @@ function frame(){
     const a=src.gamepad&&src.gamepad.axes;if(!a||a.length<4)continue;
     if(src.handedness==='left'){mx=a[2];my=a[3];}else turn=a[2];
   }
+  if(scare>0||bite>0){mx=0;my=0;turn=0;} // you've been grabbed
   // right stick: snap turn around your head
   if(Math.abs(turn)>.7&&canTurn){
     const before=rig.localToWorld(camera.position.clone());
@@ -708,6 +838,14 @@ function frame(){
     const far=lurker.position.distanceTo(V(head.x,0,head.z));
     osc.frequency.value=hunting?120:40;gain.gain.value=Math.max(0,1-far/14)*.25;
     labelTime-=dt;label.visible=labelTime>0;
+    if(bite>0){
+      const spot=lurker.position.clone(),turned=lurker.rotation.clone();
+      eaten(dt,head);
+      renderer.render(scene,camera);
+      lurker.position.copy(spot);lurker.rotation.copy(turned); // friends still see it where it was
+      if(bite<=0)afterBite();
+      return;
+    }
     renderer.render(scene,camera);return;
   }
 
@@ -729,6 +867,14 @@ function frame(){
   osc.frequency.value=memory>0?85:50;
   gain.gain.value=winTime?0:Math.max(0,1-dist/16)*.25;
   labelTime-=dt;label.visible=labelTime>0;
+  if(scare>0){
+    const spot=beast.position.clone(),turned=beast.rotation.y;
+    jumpScare(dt,head);
+    renderer.render(scene,camera);
+    beast.position.copy(spot);beast.rotation.y=turned; // friends still see the real monster
+    if(scare<=0){reset('IT GOT YOU');place(0,12);}
+    return;
+  }
   renderer.render(scene,camera);
 }
 renderer.setAnimationLoop(frame);
